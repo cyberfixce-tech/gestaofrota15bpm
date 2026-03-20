@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GestãoFrota</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
+.sidebar { width: 240px; min-height: 100vh; background: #1e293b; position: fixed; left: 0; top: 0; z-index: 100; transition: transform 0.3s; }
+.main { margin-left: 240px; min-height: 100vh; background: #0f172a; }
+.card { background: #1e293b; border-radius: 12px; border: 1px solid #334155; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+.badge-green { background: #064e3b; color: #6ee7b7; }
+.badge-red { background: #7f1d1d; color: #fca5a5; }
+.badge-yellow { background: #78350f; color: #fcd34d; }
+.badge-blue { background: #1e3a5f; color: #93c5fd; }
+.badge-orange { background: #7c2d12; color: #fdba74; }
+.badge-gray { background: #374151; color: #9ca3af; }
+.btn-primary { background: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: background 0.2s; }
+.btn-primary:hover { background: #2563eb; }
+.btn-success { background: #10b981; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.btn-danger { background: #ef4444; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.btn-secondary { background: #334155; color: #e2e8f0; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.btn-warning { background: #f59e0b; color: #1c1917; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.input-field { background: #0f172a; border: 1px solid #334155; color: #e2e8f0; padding: 8px 12px; border-radius: 8px; width: 100%; outline: none; }
+.input-field:focus { border-color: #3b82f6; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 8px; cursor: pointer; margin: 2px 8px; transition: background 0.2s; color: #94a3b8; font-size: 14px; }
+.nav-item:hover, .nav-item.active { background: #334155; color: #e2e8f0; }
+.toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #ef4444; border-radius: 24px; transition: .3s; }
+.toggle-slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: .3s; }
+input:checked + .toggle-slider { background: #10b981; }
+input:checked + .toggle-slider:before { transform: translateX(20px); }
+.fuel-btn { padding: 7px 14px; border-radius: 8px; border: 2px solid #334155; background: transparent; color: #94a3b8; cursor: pointer; transition: all 0.2s; font-weight: 600; font-size: 13px; }
+.fuel-btn.active { border-color: #3b82f6; background: #1e3a5f; color: #93c5fd; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+.modal.open { display: flex; }
+.modal-box { background: #1e293b; border-radius: 16px; padding: 28px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; border: 1px solid #334155; }
+.page { display: none; }
+.page.active { display: block; }
+.checklist-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #0f172a; border-radius: 8px; margin-bottom: 8px; border: 1px solid #1e293b; }
+.checklist-row.nok { border-color: #ef444444; background: #7f1d1d11; }
+.step { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.step.done { background: #10b981; color: white; }
+.step.active-step { background: #3b82f6; color: white; }
+.step.pending { background: #334155; color: #64748b; }
+.step-line { flex: 1; height: 2px; }
+.alerta-banner { border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+select.input-field option { background: #1e293b; }
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main { margin-left: 0; padding-top: 60px !important; }
+  #mobileHeader { display: flex !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div class="card" style="width:100%;max-width:400px;padding:40px;">
+    <div style="text-align:center;margin-bottom:32px;">
+      <div style="font-size:48px;margin-bottom:8px;">🚗</div>
+      <h1 style="font-size:24px;font-weight:700;color:#f1f5f9;">GestãoFrota</h1>
+      <p style="color:#64748b;font-size:14px;">Sistema de Gestão de Viaturas</p>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Matrícula / Login</label>
+      <input type="text" id="loginUser" class="input-field" placeholder="Digite sua matrícula" style="font-size:15px;">
+    </div>
+    <div style="margin-bottom:24px;">
+      <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Senha</label>
+      <input type="password" id="loginPass" class="input-field" placeholder="Digite sua senha" style="font-size:15px;">
+    </div>
+    <button onclick="doLogin()" class="btn-primary" style="width:100%;padding:12px;font-size:16px;">Entrar</button>
+    <p id="loginError" style="color:#f87171;text-align:center;margin-top:12px;display:none;font-size:13px;"></p>
+    <p style="color:#475569;font-size:12px;text-align:center;margin-top:20px;">admin / admin123 &bull; motorista1 / motor123 &bull; motorista2 / motor456</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appContainer" style="display:none;">
+
+  <!-- Mobile Header -->
+  <div id="mobileHeader" style="display:none;position:fixed;top:0;left:0;right:0;height:56px;background:#1e293b;z-index:99;align-items:center;padding:0 16px;gap:12px;border-bottom:1px solid #334155;">
+    <button onclick="toggleSidebar()" style="background:none;border:none;color:#e2e8f0;font-size:22px;cursor:pointer;">☰</button>
+    <span style="font-weight:700;">🚗 GestãoFrota</span>
+    <span style="margin-left:auto;font-size:13px;color:#94a3b8;" id="mobileUserName"></span>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <div style="padding:20px 16px;border-bottom:1px solid #334155;">
+      <div style="font-size:20px;font-weight:700;color:#f1f5f9;">🚗 GestãoFrota</div>
+      <div style="font-size:11px;color:#64748b;margin-top:2px;">Gestão de Viaturas</div>
+    </div>
+    <div style="padding:12px 8px;" id="navMenu"></div>
+    <div style="position:absolute;bottom:0;left:0;right:0;padding:16px;border-top:1px solid #334155;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:36px;height:36px;border-radius:50%;background:#3b82f6;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;" id="userAvatar">?</div>
+        <div style="overflow:hidden;">
+          <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="userNameDisplay"></div>
+          <div style="font-size:11px;color:#64748b;" id="userRoleDisplay"></div>
+        </div>
+        <button onclick="doLogout()" style="margin-left:auto;background:none;border:none;color:#64748b;cursor:pointer;font-size:18px;" title="Sair">⏏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main" style="padding:24px;" id="mainContent">
+
+    <!-- DASHBOARD -->
+    <div id="pageDashboard" class="page active">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:16px;">Dashboard</h2>
+      <div id="pendenteBanner" style="margin-bottom:16px;"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px;" id="dashStats"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div class="card" style="padding:20px;">
+          <h3 style="font-size:14px;font-weight:600;margin-bottom:16px;color:#94a3b8;">Status das Viaturas</h3>
+          <canvas id="chartStatus" height="200"></canvas>
+        </div>
+        <div class="card" style="padding:20px;">
+          <h3 style="font-size:14px;font-weight:600;margin-bottom:12px;color:#94a3b8;">Últimas Atividades</h3>
+          <div id="recentActivity" style="font-size:13px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIATURAS -->
+    <div id="pageViaturas" class="page">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <h2 style="font-size:22px;font-weight:700;">Viaturas</h2>
+        <button onclick="openModalViatura()" class="btn-primary" id="btnNovaViatura">+ Nova Viatura</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;" id="listaViaturas"></div>
+    </div>
+
+    <!-- CHECKLIST DE PASSAGEM -->
+    <div id="pageChecklist" class="page">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">Checklist de Passagem</h2>
+      <p style="color:#64748b;font-size:13px;margin-bottom:20px;">O motorista atual preenche, o próximo confirma e assina.</p>
+
+      <div class="card" style="padding:24px;max-width:660px;">
+
+        <!-- Viatura + KM -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
+          <div style="grid-column:1/-1;">
+            <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Viatura *</label>
+            <select id="clViatura" class="input-field"><option value="">Selecione a viatura...</option></select>
+          </div>
+          <div>
+            <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Quilometragem *</label>
+            <input type="number" id="clKm" class="input-field" placeholder="Ex: 45230">
+          </div>
+          <div>
+            <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Destino / Serviço</label>
+            <input type="text" id="clDestino" class="input-field" placeholder="Ex: Patrulhamento">
+          </div>
+        </div>
+
+        <!-- Itens de Checklist -->
+        <div style="margin-bottom:18px;">
+          <label style="font-size:13px;font-weight:600;color:#94a3b8;display:block;margin-bottom:10px;">Itens Inspecionados</label>
+          <div id="checklistItens">
+            <div class="checklist-row" id="row_pneus"><label class="toggle"><input type="checkbox" id="ck_pneus" checked onchange="toggleRow('pneus')"><span class="toggle-slider"></span></label><span style="flex:1;">🔘 Pneus em boas condições</span><span id="lbl_pneus" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_lanternas"><label class="toggle"><input type="checkbox" id="ck_lanternas" checked onchange="toggleRow('lanternas')"><span class="toggle-slider"></span></label><span style="flex:1;">💡 Lanternas e faróis</span><span id="lbl_lanternas" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_documentos"><label class="toggle"><input type="checkbox" id="ck_documentos" checked onchange="toggleRow('documentos')"><span class="toggle-slider"></span></label><span style="flex:1;">📋 Documentos no veículo</span><span id="lbl_documentos" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_extintor"><label class="toggle"><input type="checkbox" id="ck_extintor" checked onchange="toggleRow('extintor')"><span class="toggle-slider"></span></label><span style="flex:1;">🧯 Extintor de incêndio</span><span id="lbl_extintor" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_estepe"><label class="toggle"><input type="checkbox" id="ck_estepe" checked onchange="toggleRow('estepe')"><span class="toggle-slider"></span></label><span style="flex:1;">🔧 Estepe disponível</span><span id="lbl_estepe" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_macaco"><label class="toggle"><input type="checkbox" id="ck_macaco" checked onchange="toggleRow('macaco')"><span class="toggle-slider"></span></label><span style="flex:1;">🔩 Macaco e ferramentas</span><span id="lbl_macaco" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_retrovisores"><label class="toggle"><input type="checkbox" id="ck_retrovisores" checked onchange="toggleRow('retrovisores')"><span class="toggle-slider"></span></label><span style="flex:1;">🪞 Retrovisores</span><span id="lbl_retrovisores" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+            <div class="checklist-row" id="row_limpadores"><label class="toggle"><input type="checkbox" id="ck_limpadores" checked onchange="toggleRow('limpadores')"><span class="toggle-slider"></span></label><span style="flex:1;">🌧️ Limpadores de parabrisa</span><span id="lbl_limpadores" style="font-size:12px;color:#10b981;font-weight:600;">OK</span></div>
+          </div>
+        </div>
+
+        <!-- Nível de Combustível -->
+        <div style="margin-bottom:16px;">
+          <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:8px;font-weight:600;">Nível de Combustível</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="setFuel('Vazio')" class="fuel-btn" id="fuel_Vazio">Vazio</button>
+            <button onclick="setFuel('1/4')" class="fuel-btn" id="fuel_1/4">1/4</button>
+            <button onclick="setFuel('1/2')" class="fuel-btn active" id="fuel_1/2">1/2</button>
+            <button onclick="setFuel('3/4')" class="fuel-btn" id="fuel_3/4">3/4</button>
+            <button onclick="setFuel('Cheio')" class="fuel-btn" id="fuel_Cheio">Cheio</button>
+          </div>
+        </div>
+
+        <!-- Avarias -->
+        <div style="margin-bottom:16px;">
+          <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Avarias / Irregularidades Observadas</label>
+          <textarea id="clAvarias" class="input-field" rows="2" placeholder="Descreva qualquer dano, amassado, arranhão..."></textarea>
+        </div>
+
+        <!-- Observações -->
+        <div style="margin-bottom:20px;">
+          <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Observações Gerais</label>
+          <textarea id="clObs" class="input-field" rows="2" placeholder="Observações adicionais sobre a viatura..."></textarea>
+        </div>
+
+        <!-- Próximo Motorista (OBRIGATÓRIO) -->
+        <div style="padding:16px;background:#1a2744;border:1px solid #3b82f644;border-radius:10px;margin-bottom:20px;">
+          <div style="font-size:14px;font-weight:700;color:#93c5fd;margin-bottom:10px;">🔄 Passagem de Viatura</div>
+          <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Próximo Motorista *</label>
+          <select id="clProximoMotorista" class="input-field">
+            <option value="">Selecione o próximo motorista...</option>
+          </select>
+          <p style="font-size:12px;color:#64748b;margin-top:8px;">O próximo motorista deverá confirmar e assinar o recebimento.</p>
+        </div>
+
+        <!-- Assinatura do motorista atual -->
+        <div style="border:2px dashed #334155;border-radius:10px;padding:18px;margin-bottom:20px;">
+          <p style="font-size:13px;font-weight:600;color:#94a3b8;margin-bottom:6px;">✍️ Assinatura — Motorista que Entrega</p>
+          <p style="font-size:12px;color:#475569;margin-bottom:10px;">Digite seu nome completo para assinar a entrega:</p>
+          <input type="text" id="clAssinatura" class="input-field" placeholder="Seu nome completo">
+        </div>
+
+        <button onclick="salvarChecklist()" class="btn-success" style="width:100%;padding:13px;font-size:15px;font-weight:700;">✅ Registrar Checklist e Notificar Próximo Motorista</button>
+      </div>
+    </div>
+
+    <!-- ABASTECIMENTO -->
+    <div id="pageAbastecimento" class="page">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:20px;">Registrar Abastecimento</h2>
+      <div class="card" style="padding:24px;max-width:600px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+          <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Viatura *</label><select id="abViatura" class="input-field"><option value="">Selecione...</option></select></div>
+          <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Quilometragem *</label><input type="number" id="abKm" class="input-field" placeholder="Ex: 45300"></div>
+          <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Litros *</label><input type="number" step="0.01" id="abLitros" class="input-field" placeholder="Ex: 45.5" oninput="calcTotal()"></div>
+          <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Valor por Litro (R$)</label><input type="number" step="0.01" id="abValorLitro" class="input-field" placeholder="Ex: 5.89" oninput="calcTotal()"></div>
+        </div>
+        <div style="margin-bottom:16px;padding:12px;background:#064e3b;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="color:#6ee7b7;font-size:14px;">💰 Valor Total</span>
+          <span style="color:#6ee7b7;font-size:20px;font-weight:700;" id="abTotal">R$ 0,00</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+          <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Posto</label><input type="text" id="abPosto" class="input-field" placeholder="Nome do posto"></div>
+          <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Tipo de Combustível</label>
+            <select id="abTipo" class="input-field"><option>Gasolina</option><option>Etanol</option><option>Diesel</option><option>GNV</option></select></div>
+          <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Nota Fiscal / Cupom</label><input type="text" id="abNota" class="input-field" placeholder="Número da nota ou cupom"></div>
+          <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Observações</label><textarea id="abObs" class="input-field" rows="2" placeholder="Observações..."></textarea></div>
+        </div>
+        <button onclick="salvarAbastecimento()" class="btn-success" style="width:100%;padding:12px;font-size:15px;">⛽ Registrar Abastecimento</button>
+      </div>
+    </div>
+
+    <!-- MANUTENÇÃO -->
+    <div id="pageManutencao" class="page">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <h2 style="font-size:22px;font-weight:700;">🔧 Manutenção</h2>
+        <button onclick="openModalManutencao()" class="btn-primary">+ Registrar</button>
+      </div>
+      <div id="alertasPreventivos" style="margin-bottom:16px;"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+        <select id="filtroViaturaManut" class="input-field" style="width:200px;" onchange="loadManutencao()"><option value="">Todas as viaturas</option></select>
+        <select id="filtroTipoManut" class="input-field" style="width:150px;" onchange="loadManutencao()"><option value="">Todos os tipos</option><option value="Corretiva">Corretiva</option><option value="Preventiva">Preventiva</option></select>
+        <select id="filtroStatusManut" class="input-field" style="width:150px;" onchange="loadManutencao()"><option value="">Todos os status</option><option value="Agendada">Agendada</option><option value="Em andamento">Em andamento</option><option value="Concluída">Concluída</option></select>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;" id="manutStats"></div>
+      <div id="listaManutencao"></div>
+    </div>
+
+    <!-- HISTÓRICO -->
+    <div id="pageHistorico" class="page">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <h2 style="font-size:22px;font-weight:700;">Histórico</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <select id="filtroViaturaHist" class="input-field" style="width:180px;" onchange="loadHistorico()"><option value="">Todas as viaturas</option></select>
+          <select id="filtroTipoHist" class="input-field" style="width:160px;" onchange="loadHistorico()">
+            <option value="">Todos os tipos</option><option value="checklist">Checklists</option><option value="abastecimento">Abastecimentos</option>
+          </select>
+        </div>
+      </div>
+      <div id="listaHistorico"></div>
+    </div>
+
+    <!-- USUÁRIOS (admin) -->
+    <div id="pageUsuarios" class="page">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <h2 style="font-size:22px;font-weight:700;">Usuários</h2>
+        <button onclick="openModalUsuario()" class="btn-primary">+ Novo Usuário</button>
+      </div>
+      <div class="card" style="overflow:hidden;">
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr style="border-bottom:1px solid #334155;">
+            <th style="padding:12px 16px;text-align:left;color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;">Nome</th>
+            <th style="padding:12px 16px;text-align:left;color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;">Matrícula</th>
+            <th style="padding:12px 16px;text-align:left;color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;">Perfil</th>
+            <th style="padding:12px 16px;text-align:left;color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;">Status</th>
+            <th style="padding:12px 16px;text-align:center;color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;">Ações</th>
+          </tr></thead>
+          <tbody id="tabelaUsuarios"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RELATÓRIOS (admin) -->
+    <div id="pageRelatorios" class="page">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:20px;">Relatórios</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;" id="relatoriosGrid"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ========== MODAIS ========== -->
+
+<!-- MODAL CONFIRMAR RECEBIMENTO -->
+<div class="modal" id="modalConfirmarRecebimento">
+  <div class="modal-box" style="max-width:520px;">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:40px;margin-bottom:8px;">🤝</div>
+      <h3 style="font-size:20px;font-weight:700;">Confirmar Recebimento da Viatura</h3>
+      <p style="font-size:13px;color:#64748b;margin-top:4px;">Revise as informações e assine confirmando que recebeu a viatura.</p>
+    </div>
+
+    <!-- Steps -->
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+      <div class="step done" id="stp1">1</div>
+      <div class="step-line done" style="background:#10b981;"></div>
+      <div class="step active-step" id="stp2">2</div>
+      <div class="step-line" id="line2" style="background:#334155;"></div>
+      <div class="step pending" id="stp3">3</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-bottom:18px;">
+      <span>Registrado</span><span>Verificação</span><span>Assinatura</span>
+    </div>
+
+    <div id="infoPassagem" style="margin-bottom:16px;"></div>
+
+    <!-- Etapa autenticação -->
+    <div id="etapaAuth">
+      <div style="background:#0f172a;border-radius:10px;padding:16px;border:1px solid #334155;margin-bottom:14px;">
+        <p style="font-size:13px;font-weight:600;color:#94a3b8;margin-bottom:4px;">🔐 Confirme sua identidade</p>
+        <p style="font-size:12px;color:#475569;margin-bottom:10px;">Entre com sua matrícula e senha para prosseguir:</p>
+        <input type="text" id="confMat" class="input-field" placeholder="Sua matrícula" style="margin-bottom:8px;">
+        <input type="password" id="confSenha" class="input-field" placeholder="Sua senha">
+        <p id="confErro" style="color:#f87171;font-size:12px;margin-top:6px;display:none;"></p>
+      </div>
+      <button onclick="verificarIdentidade()" class="btn-primary" style="width:100%;padding:11px;">Verificar Identidade →</button>
+    </div>
+
+    <!-- Etapa assinatura -->
+    <div id="etapaAssin" style="display:none;">
+      <div style="padding:12px;background:#064e3b22;border:1px solid #10b98133;border-radius:8px;margin-bottom:14px;">
+        <p style="font-size:13px;color:#6ee7b7;font-weight:600;">✅ Identidade confirmada!</p>
+        <p style="font-size:12px;color:#94a3b8;margin-top:2px;">Revise os dados acima e assine o recebimento.</p>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:6px;">Observações do recebedor (opcional)</label>
+        <textarea id="confObs" class="input-field" rows="2" placeholder="Alguma ressalva sobre o estado da viatura?"></textarea>
+      </div>
+      <div style="border:2px dashed #334155;border-radius:10px;padding:16px;margin-bottom:18px;">
+        <p style="font-size:13px;font-weight:600;color:#94a3b8;margin-bottom:6px;">✍️ Assinatura — Motorista que Recebe</p>
+        <p style="font-size:12px;color:#475569;margin-bottom:10px;">Digite seu nome completo para confirmar o recebimento:</p>
+        <input type="text" id="confAssin" class="input-field" placeholder="Seu nome completo">
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button onclick="closeModal('modalConfirmarRecebimento')" class="btn-secondary" style="flex:1;">Cancelar</button>
+        <button onclick="confirmarRecebimento()" class="btn-success" style="flex:2;padding:12px;font-weight:700;">🤝 Confirmar Recebimento</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL VIATURA -->
+<div class="modal" id="modalViatura">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:18px;font-weight:700;" id="modalViaturaTitle">Nova Viatura</h3>
+      <button onclick="closeModal('modalViatura')" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">✕</button>
+    </div>
+    <input type="hidden" id="mvId">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Placa *</label><input type="text" id="mvPlaca" class="input-field" placeholder="ABC-1234"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Modelo *</label><input type="text" id="mvModelo" class="input-field" placeholder="Ex: Hilux SW4"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Marca</label><input type="text" id="mvMarca" class="input-field" placeholder="Ex: Toyota"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Ano</label><input type="text" id="mvAno" class="input-field" placeholder="Ex: 2022"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Cor</label><input type="text" id="mvCor" class="input-field" placeholder="Ex: Branco"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">KM Atual</label><input type="number" id="mvKm" class="input-field" placeholder="Ex: 45230"></div>
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Status</label>
+        <select id="mvStatus" class="input-field"><option>Disponível</option><option>Em uso</option><option>Manutenção</option><option>Inativa</option></select></div>
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Observações</label>
+        <textarea id="mvObs" class="input-field" rows="2" placeholder="Observações..."></textarea></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button onclick="closeModal('modalViatura')" class="btn-secondary">Cancelar</button>
+      <button onclick="salvarViatura()" class="btn-primary">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL USUÁRIO -->
+<div class="modal" id="modalUsuario">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:18px;font-weight:700;" id="modalUsuarioTitle">Novo Usuário</h3>
+      <button onclick="closeModal('modalUsuario')" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">✕</button>
+    </div>
+    <input type="hidden" id="muId">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Nome Completo *</label><input type="text" id="muNome" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Matrícula *</label><input type="text" id="muMatricula" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Senha *</label><input type="password" id="muSenha" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Perfil</label><select id="muPerfil" class="input-field"><option value="motorista">Motorista</option><option value="admin">Administrador</option></select></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Status</label><select id="muStatus" class="input-field"><option value="ativo">Ativo</option><option value="inativo">Inativo</option></select></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button onclick="closeModal('modalUsuario')" class="btn-secondary">Cancelar</button>
+      <button onclick="salvarUsuario()" class="btn-primary">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL MANUTENÇÃO -->
+<div class="modal" id="modalManutencao">
+  <div class="modal-box" style="max-width:600px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:18px;font-weight:700;" id="modalManutTitle">Registrar Manutenção</h3>
+      <button onclick="closeModal('modalManutencao')" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">✕</button>
+    </div>
+    <input type="hidden" id="mmId">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Viatura *</label><select id="mmViatura" class="input-field"></select></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Tipo</label><select id="mmTipo" class="input-field"><option>Corretiva</option><option>Preventiva</option></select></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Status</label><select id="mmStatus" class="input-field"><option>Agendada</option><option>Em andamento</option><option>Concluída</option></select></div>
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Descrição *</label><textarea id="mmDescricao" class="input-field" rows="2" placeholder="Ex: Troca de óleo, revisão de freios..."></textarea></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Data</label><input type="date" id="mmData" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Quilometragem</label><input type="number" id="mmKm" class="input-field" placeholder="KM atual"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Oficina</label><input type="text" id="mmOficina" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Responsável</label><input type="text" id="mmResponsavel" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Valor Total (R$)</label><input type="number" step="0.01" id="mmValor" class="input-field"></div>
+      <div><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Nota Fiscal</label><input type="text" id="mmNota" class="input-field"></div>
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Peças Substituídas</label><textarea id="mmPecas" class="input-field" rows="2"></textarea></div>
+      <div style="grid-column:1/-1;padding:14px;background:#0f172a;border-radius:8px;border:1px solid #334155;">
+        <div style="font-size:13px;font-weight:600;color:#f59e0b;margin-bottom:10px;">⚙️ Programar Próxima Preventiva</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div><label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:5px;">Próximo KM</label><input type="number" id="mmProxKm" class="input-field" placeholder="Ex: 55000"></div>
+          <div><label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:5px;">Próxima Data</label><input type="date" id="mmProxData" class="input-field"></div>
+        </div>
+      </div>
+      <div style="grid-column:1/-1;"><label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:5px;">Observações</label><textarea id="mmObs" class="input-field" rows="2"></textarea></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button onclick="closeModal('modalManutencao')" class="btn-secondary">Cancelar</button>
+      <button onclick="salvarManutencao()" class="btn-primary">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:10px;font-weight:600;font-size:14px;z-index:9999;display:none;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,0.4);"></div>
+
+<script>
+// ===== STATE =====
+let currentUser = null;
+let currentFuel = '1/2';
+let viaturas = [], usuarios = [], checklists = [], abastecimentos = [], passagens = [], manutencoes = [];
+let chartInstance = null;
+let pendingPassagemId = null;
+
+// ===== DB =====
+const DB = {
+  get(k, d=[]) { try { return JSON.parse(localStorage.getItem('frota_'+k)) || d; } catch { return d; } },
+  set(k, v) { localStorage.setItem('frota_'+k, JSON.stringify(v)); },
+  nextId() { const n = (parseInt(localStorage.getItem('frota_nid')||'0'))+1; localStorage.setItem('frota_nid', n); return 'id_'+n; }
+};
+
+function initDB() {
+  if (!DB.get('usuarios').length) {
+    DB.set('usuarios', [
+      { id:'u1', nome:'Administrador', matricula:'admin', senha:'admin123', perfil:'admin', status:'ativo' },
+      { id:'u2', nome:'João Motorista', matricula:'motorista1', senha:'motor123', perfil:'motorista', status:'ativo' },
+      { id:'u3', nome:'Maria Silva', matricula:'motorista2', senha:'motor456', perfil:'motorista', status:'ativo' },
+    ]);
+  }
+  if (!DB.get('viaturas').length) {
+    DB.set('viaturas', [
+      { id:'v1', placa:'BRA-1A23', modelo:'Hilux', marca:'Toyota', ano:'2021', cor:'Branco', quilometragem_atual:52340, status:'Disponível', observacoes:'' },
+      { id:'v2', placa:'BRB-2B34', modelo:'S10', marca:'Chevrolet', ano:'2020', cor:'Prata', quilometragem_atual:38920, status:'Em uso', observacoes:'' },
+      { id:'v3', placa:'BRC-3C45', modelo:'Ranger', marca:'Ford', ano:'2022', cor:'Preto', quilometragem_atual:21500, status:'Manutenção', observacoes:'Troca de óleo' },
+    ]);
+  }
+}
+
+// ===== AUTH =====
+function doLogin() {
+  const mat = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value.trim();
+  loadData();
+  const user = usuarios.find(u => u.matricula===mat && u.senha===pass && u.status==='ativo');
+  if (!user) { document.getElementById('loginError').style.display='block'; document.getElementById('loginError').textContent='Matrícula ou senha incorretos.'; return; }
+  currentUser = user;
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('appContainer').style.display='block';
+  initApp();
+}
+function doLogout() { currentUser=null; document.getElementById('loginScreen').style.display='flex'; document.getElementById('appContainer').style.display='none'; }
+document.getElementById('loginPass').addEventListener('keypress', e => { if(e.key==='Enter') doLogin(); });
+
+// ===== INIT =====
+function loadData() {
+  viaturas = DB.get('viaturas');
+  usuarios = DB.get('usuarios');
+  checklists = DB.get('checklists');
+  abastecimentos = DB.get('abastecimentos');
+  passagens = DB.get('passagens');
+  manutencoes = DB.get('manutencoes');
+}
+
+function initApp() {
+  loadData();
+  buildNav();
+  document.getElementById('userNameDisplay').textContent = currentUser.nome;
+  document.getElementById('userRoleDisplay').textContent = currentUser.perfil==='admin' ? 'Administrador' : 'Motorista';
+  document.getElementById('userAvatar').textContent = currentUser.nome[0].toUpperCase();
+  document.getElementById('mobileUserName').textContent = currentUser.nome.split(' ')[0];
+  showPage('pageDashboard');
+}
+
+function buildNav() {
+  const isAdmin = currentUser.perfil==='admin';
+  const items = [
+    { icon:'📊', label:'Dashboard', page:'pageDashboard' },
+    { icon:'🚗', label:'Viaturas', page:'pageViaturas' },
+    { icon:'📋', label:'Checklist de Passagem', page:'pageChecklist' },
+    { icon:'⛽', label:'Abastecimento', page:'pageAbastecimento' },
+    { icon:'🔧', label:'Manutenção', page:'pageManutencao' },
+    { icon:'📜', label:'Histórico', page:'pageHistorico' },
+  ];
+  if (isAdmin) { items.push({ icon:'👥', label:'Usuários', page:'pageUsuarios' }); items.push({ icon:'📈', label:'Relatórios', page:'pageRelatorios' }); }
+  document.getElementById('navMenu').innerHTML = items.map(i=>`<div class="nav-item" onclick="showPage('${i.page}');closeSidebarMobile();" id="nav_${i.page}"><span>${i.icon}</span><span>${i.label}</span></div>`).join('');
+  const btn = document.getElementById('btnNovaViatura');
+  if (btn) btn.style.display = isAdmin ? '' : 'none';
+}
+
+// ===== NAVIGATION =====
+function showPage(pid) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById(pid).classList.add('active');
+  const n = document.getElementById('nav_'+pid); if(n) n.classList.add('active');
+  if(pid==='pageDashboard') loadDashboard();
+  if(pid==='pageViaturas') loadViaturas();
+  if(pid==='pageChecklist') loadChecklistSelects();
+  if(pid==='pageAbastecimento') loadAbastecimentoSelects();
+  if(pid==='pageManutencao') loadManutencao();
+  if(pid==='pageHistorico') loadHistorico();
+  if(pid==='pageUsuarios') loadUsuarios();
+  if(pid==='pageRelatorios') loadRelatorios();
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+function closeSidebarMobile() { document.getElementById('sidebar').classList.remove('open'); }
+
+// ===== DASHBOARD =====
+function loadDashboard() {
+  loadData();
+  checkPendentes();
+  const disp=viaturas.filter(v=>v.status==='Disponível').length;
+  const uso=viaturas.filter(v=>v.status==='Em uso').length;
+  const manut=viaturas.filter(v=>v.status==='Manutenção').length;
+  const totalAb=abastecimentos.reduce((a,b)=>a+(b.valor_total||0),0);
+  const pendentes=passagens.filter(p=>p.status==='pendente').length;
+  document.getElementById('dashStats').innerHTML=`
+    <div class="card" style="padding:18px;"><div style="font-size:26px;font-weight:700;color:#3b82f6">${viaturas.length}</div><div style="font-size:12px;color:#94a3b8;margin-top:4px;">Total Viaturas</div></div>
+    <div class="card" style="padding:18px;"><div style="font-size:26px;font-weight:700;color:#10b981">${disp}</div><div style="font-size:12px;color:#94a3b8;margin-top:4px;">Disponíveis</div></div>
+    <div class="card" style="padding:18px;"><div style="font-size:26px;font-weight:700;color:#f59e0b">${uso}</div><div style="font-size:12px;color:#94a3b8;margin-top:4px;">Em Uso</div></div>
+    <div class="card" style="padding:18px;"><div style="font-size:26px;font-weight:700;color:#ef4444">${manut}</div><div style="font-size:12px;color:#94a3b8;margin-top:4px;">Manutenção</div></div>
+    <div class="card" style="padding:18px;"><div style="font-size:26px;font-weight:700;color:#a78bfa">${checklists.length}</div><div style="font-size:12px;color:#94a3b8;margin-top:4px;">Checklists</div></div>
+    <div class="card" style="padding:18px;${pendentes?'border-color:#f59e0b;':''}""><div style="font-size:26px;font-weight:700;color:#fcd34d">${pendentes}</div><div style="font-size:12px;color:#94a3b8;margin-top:4px;">Aguard. Confirmação</div></div>
+  `;
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(document.getElementById('chartStatus'), {
+    type:'doughnut', data:{ labels:['Disponível','Em uso','Manutenção','Inativa'], datasets:[{ data:[disp,uso,manut,viaturas.filter(v=>v.status==='Inativa').length], backgroundColor:['#10b981','#f59e0b','#ef4444','#6b7280'], borderWidth:0 }] },
+    options:{ responsive:true, plugins:{ legend:{ position:'bottom', labels:{ color:'#94a3b8', padding:14 } } } }
+  });
+  const recent=[...checklists,...abastecimentos].sort((a,b)=>new Date(b.created)-new Date(a.created)).slice(0,6);
+  const el=document.getElementById('recentActivity');
+  if(!recent.length){el.innerHTML='<p style="color:#475569;text-align:center;margin-top:20px;font-size:13px;">Nenhuma atividade ainda.</p>';return;}
+  el.innerHTML=recent.map(r=>{
+    const isAb=r.litros!==undefined; const v=viaturas.find(v=>v.id===r.viatura_id);
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #334155;">
+      <span style="font-size:18px;">${isAb?'⛽':'📋'}</span>
+      <div><div style="font-size:13px;font-weight:600;">${isAb?'Abastecimento':'Checklist Passagem'} — ${v?v.placa:'—'}</div>
+      <div style="font-size:11px;color:#64748b;">${r.motorista_nome||'—'} · ${fmtDate(r.created)}</div></div></div>`;
+  }).join('');
+}
+
+// ===== PENDENTES =====
+function checkPendentes() {
+  const pendentes = passagens.filter(p=>p.proximo_motorista_id===currentUser.id && p.status==='pendente');
+  const el = document.getElementById('pendenteBanner');
+  if(!pendentes.length){el.innerHTML='';return;}
+  el.innerHTML = pendentes.map(p=>{
+    const v=viaturas.find(v=>v.id===p.viatura_id);
+    return `<div style="background:linear-gradient(135deg,#78350f,#92400e);border:1px solid #f59e0b44;border-radius:12px;padding:16px 20px;margin-bottom:12px;display:flex;align-items:center;gap:14px;cursor:pointer;" onclick="abrirConfirmacao('${p.id}')">
+      <span style="font-size:30px;">🔔</span>
+      <div style="flex:1;">
+        <div style="font-weight:700;font-size:15px;color:#fcd34d;">Viatura aguardando sua confirmação!</div>
+        <div style="font-size:13px;color:#fbbf24;margin-top:3px;">${v?v.placa+' — '+v.marca+' '+v.modelo:'Viatura'} · Entregue por: ${p.motorista_nome}</div>
+        <div style="font-size:12px;color:#d97706;margin-top:2px;">${fmtDate(p.created)}</div>
+      </div>
+      <button class="btn-warning" style="white-space:nowrap;">Confirmar →</button>
+    </div>`;
+  }).join('');
+}
+
+function abrirConfirmacao(pid) {
+  pendingPassagemId = pid;
+  const p = passagens.find(x=>x.id===pid); if(!p) return;
+  const v = viaturas.find(x=>x.id===p.viatura_id);
+  const cl = checklists.find(x=>x.id===p.checklist_id);
+  const nok = cl ? [cl.pneus_ok,cl.lanternas_ok,cl.documentos_ok,cl.extintor_ok,cl.estepe_ok,cl.macaco_ok,cl.retrovisores_ok,cl.limpadores_ok].filter(Boolean).length : 0;
+  const itens = [
+    {key:'pneus_ok',label:'Pneus'},{key:'lanternas_ok',label:'Lanternas'},{key:'documentos_ok',label:'Documentos'},
+    {key:'extintor_ok',label:'Extintor'},{key:'estepe_ok',label:'Estepe'},{key:'macaco_ok',label:'Macaco'},
+    {key:'retrovisores_ok',label:'Retrovisores'},{key:'limpadores_ok',label:'Limpadores'}
+  ];
+  document.getElementById('infoPassagem').innerHTML = `
+    <div style="background:#0f172a;border-radius:10px;padding:16px;border:1px solid #334155;">
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px;color:#f1f5f9;">📋 Dados do Checklist</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:#94a3b8;margin-bottom:10px;">
+        <span>🚗 <strong style="color:#e2e8f0;">${v?v.placa+' '+v.modelo:'—'}</strong></span>
+        <span>👤 <strong style="color:#e2e8f0;">${p.motorista_nome}</strong></span>
+        <span>🔢 KM: <strong style="color:#e2e8f0;">${cl?(cl.quilometragem||0).toLocaleString('pt-BR'):'—'}</strong></span>
+        <span>⛽ <strong style="color:#e2e8f0;">${cl?cl.nivel_combustivel:'—'}</strong></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+        ${itens.map(i=>`<span style="font-size:11px;padding:3px 8px;border-radius:12px;${cl&&cl[i.key]?'background:#064e3b;color:#6ee7b7;':'background:#7f1d1d;color:#fca5a5;'}">${i.label}: ${cl&&cl[i.key]?'OK':'NOK'}</span>`).join('')}
+      </div>
+      ${cl&&cl.avarias?`<div style="padding:8px;background:#7f1d1d22;border-radius:6px;font-size:12px;color:#fca5a5;margin-bottom:8px;">⚠️ Avarias: ${cl.avarias}</div>`:''}
+      ${cl&&cl.destino?`<div style="font-size:12px;color:#64748b;margin-bottom:6px;">📍 Destino: ${cl.destino}</div>`:''}
+      ${cl&&cl.observacoes?`<div style="font-size:12px;color:#64748b;margin-bottom:6px;">📝 ${cl.observacoes}</div>`:''}
+      <div style="padding:8px;background:#1e3a5f33;border-radius:6px;font-size:12px;color:#93c5fd;">✍️ Assinado por: <strong>${p.assinatura_motorista}</strong> em ${fmtDate(p.created)}</div>
+    </div>`;
+  // Reset
+  document.getElementById('etapaAuth').style.display='block';
+  document.getElementById('etapaAssin').style.display='none';
+  document.getElementById('confMat').value='';
+  document.getElementById('confSenha').value='';
+  document.getElementById('confErro').style.display='none';
+  document.getElementById('confAssin').value='';
+  document.getElementById('confObs').value='';
+  document.getElementById('stp2').className='step active-step';
+  document.getElementById('stp3').className='step pending';
+  document.getElementById('line2').style.background='#334155';
+  openModal('modalConfirmarRecebimento');
+}
+
+function verificarIdentidade() {
+  const mat=document.getElementById('confMat').value.trim();
+  const senha=document.getElementById('confSenha').value.trim();
+  const p=passagens.find(x=>x.id===pendingPassagemId); if(!p) return;
+  const user=usuarios.find(u=>u.matricula===mat&&u.senha===senha&&u.id===p.proximo_motorista_id);
+  if(!user){ document.getElementById('confErro').style.display='block'; document.getElementById('confErro').textContent='Credenciais incorretas. Verifique matrícula e senha.'; return; }
+  document.getElementById('confErro').style.display='none';
+  document.getElementById('etapaAuth').style.display='none';
+  document.getElementById('etapaAssin').style.display='block';
+  document.getElementById('stp2').className='step done';
+  document.getElementById('stp3').className='step active-step';
+  document.getElementById('line2').style.background='#10b981';
+  document.getElementById('confAssin').value=user.nome;
+}
+
+function confirmarRecebimento() {
+  const assin=document.getElementById('confAssin').value.trim();
+  if(!assin){showToast('Digite seu nome para assinar!','error');return;}
+  passagens=passagens.map(p=>p.id===pendingPassagemId?{...p,status:'confirmado',assinatura_recebedor:assin,obs_recebedor:document.getElementById('confObs').value.trim(),data_confirmacao:new Date().toISOString()}:p);
+  DB.set('passagens',passagens);
+  closeModal('modalConfirmarRecebimento');
+  showToast('✅ Recebimento confirmado e assinado com sucesso!','success',4000);
+  loadDashboard();
+}
+
+// ===== VIATURAS =====
+function loadViaturas() {
+  loadData();
+  const isAdmin=currentUser.perfil==='admin';
+  const el=document.getElementById('listaViaturas');
+  if(!viaturas.length){el.innerHTML='<p style="color:#475569;">Nenhuma viatura cadastrada.</p>';return;}
+  const bgs={'Disponível':'badge-green','Em uso':'badge-yellow','Manutenção':'badge-red','Inativa':'badge-gray'};
+  el.innerHTML=viaturas.map(v=>`
+    <div class="card" style="padding:20px;">
+      <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
+        <div><div style="font-size:18px;font-weight:700;">${v.placa}</div><div style="font-size:13px;color:#94a3b8;">${v.marca||''} ${v.modelo} ${v.ano||''}</div></div>
+        <span class="badge ${bgs[v.status]||'badge-gray'}">${v.status}</span>
+      </div>
+      <div style="font-size:13px;color:#64748b;margin-bottom:14px;display:flex;flex-direction:column;gap:4px;">
+        ${v.cor?`<span>🎨 ${v.cor}</span>`:''}
+        <span>🔢 ${(v.quilometragem_atual||0).toLocaleString('pt-BR')} km</span>
+        ${v.observacoes?`<span>📝 ${v.observacoes}</span>`:''}
+      </div>
+      ${isAdmin?`<div style="display:flex;gap:8px;"><button onclick="editarViatura('${v.id}')" class="btn-secondary" style="flex:1;padding:7px;font-size:12px;">✏️ Editar</button><button onclick="deletarViatura('${v.id}')" class="btn-danger" style="padding:7px 12px;font-size:12px;">🗑️</button></div>`:''}
+    </div>`).join('');
+}
+
+function openModalViatura(){
+  ['mvId','mvPlaca','mvModelo','mvMarca','mvAno','mvCor','mvKm','mvObs'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('mvStatus').value='Disponível';
+  document.getElementById('modalViaturaTitle').textContent='Nova Viatura';
+  openModal('modalViatura');
+}
+function editarViatura(id){
+  const v=viaturas.find(v=>v.id===id);if(!v)return;
+  document.getElementById('mvId').value=v.id; document.getElementById('mvPlaca').value=v.placa||'';
+  document.getElementById('mvModelo').value=v.modelo||''; document.getElementById('mvMarca').value=v.marca||'';
+  document.getElementById('mvAno').value=v.ano||''; document.getElementById('mvCor').value=v.cor||'';
+  document.getElementById('mvKm').value=v.quilometragem_atual||''; document.getElementById('mvStatus').value=v.status||'Disponível';
+  document.getElementById('mvObs').value=v.observacoes||''; document.getElementById('modalViaturaTitle').textContent='Editar Viatura';
+  openModal('modalViatura');
+}
+function salvarViatura(){
+  const placa=document.getElementById('mvPlaca').value.trim(),modelo=document.getElementById('mvModelo').value.trim();
+  if(!placa||!modelo){showToast('Preencha placa e modelo!','error');return;}
+  const id=document.getElementById('mvId').value;
+  const d={placa,modelo,marca:document.getElementById('mvMarca').value.trim(),ano:document.getElementById('mvAno').value.trim(),cor:document.getElementById('mvCor').value.trim(),quilometragem_atual:parseFloat(document.getElementById('mvKm').value)||0,status:document.getElementById('mvStatus').value,observacoes:document.getElementById('mvObs').value.trim()};
+  if(id)viaturas=viaturas.map(v=>v.id===id?{...v,...d}:v); else viaturas.push({...d,id:DB.nextId(),created:new Date().toISOString()});
+  DB.set('viaturas',viaturas);closeModal('modalViatura');loadViaturas();showToast('Viatura salva!','success');
+}
+function deletarViatura(id){if(!confirm('Deletar esta viatura?'))return;viaturas=viaturas.filter(v=>v.id!==id);DB.set('viaturas',viaturas);loadViaturas();showToast('Viatura removida.','success');}
+
+// ===== CHECKLIST DE PASSAGEM =====
+function loadChecklistSelects(){
+  loadData();
+  const selV=document.getElementById('clViatura');
+  selV.innerHTML='<option value="">Selecione a viatura...</option>';
+  viaturas.forEach(v=>selV.innerHTML+=`<option value="${v.id}">${v.placa} — ${v.marca} ${v.modelo}</option>`);
+  const selP=document.getElementById('clProximoMotorista');
+  selP.innerHTML='<option value="">Selecione o próximo motorista...</option>';
+  usuarios.filter(u=>u.status==='ativo'&&u.id!==currentUser.id).forEach(u=>selP.innerHTML+=`<option value="${u.id}">${u.nome}</option>`);
+}
+
+function toggleRow(key){
+  const ck=document.getElementById('ck_'+key);
+  const row=document.getElementById('row_'+key);
+  const lbl=document.getElementById('lbl_'+key);
+  if(ck.checked){row.classList.remove('nok');lbl.textContent='OK';lbl.style.color='#10b981';}
+  else{row.classList.add('nok');lbl.textContent='NOK';lbl.style.color='#ef4444';}
+}
+
+function setFuel(val){
+  currentFuel=val;
+  ['Vazio','1/4','1/2','3/4','Cheio'].forEach(f=>document.getElementById('fuel_'+f).classList.toggle('active',f===val));
+}
+
+function salvarChecklist(){
+  const vId=document.getElementById('clViatura').value;
+  const km=parseFloat(document.getElementById('clKm').value);
+  const proxId=document.getElementById('clProximoMotorista').value;
+  const assin=document.getElementById('clAssinatura').value.trim();
+  if(!vId){showToast('Selecione a viatura!','error');return;}
+  if(!km){showToast('Informe a quilometragem!','error');return;}
+  if(!proxId){showToast('Selecione o próximo motorista!','error');return;}
+  if(!assin){showToast('Assine o checklist com seu nome!','error');return;}
+
+  const proxUser=usuarios.find(u=>u.id===proxId);
+  const clId=DB.nextId();
+
+  const record={
+    id:clId, created:new Date().toISOString(),
+    viatura_id:vId, motorista_id:currentUser.id, motorista_nome:currentUser.nome,
+    tipo:'Passagem', data_hora:new Date().toISOString(), quilometragem:km,
+    destino:document.getElementById('clDestino').value.trim(),
+    pneus_ok:document.getElementById('ck_pneus').checked,
+    lanternas_ok:document.getElementById('ck_lanternas').checked,
+    documentos_ok:document.getElementById('ck_documentos').checked,
+    extintor_ok:document.getElementById('ck_extintor').checked,
+    estepe_ok:document.getElementById('ck_estepe').checked,
+    macaco_ok:document.getElementById('ck_macaco').checked,
+    retrovisores_ok:document.getElementById('ck_retrovisores').checked,
+    limpadores_ok:document.getElementById('ck_limpadores').checked,
+    nivel_combustivel:currentFuel,
+    avarias:document.getElementById('clAvarias').value.trim(),
+    observacoes:document.getElementById('clObs').value.trim(),
+    assinatura_nome:assin,
+    proximo_motorista_id:proxId,
+    proximo_motorista_nome:proxUser?proxUser.nome:'',
+    status:'Aguardando confirmação'
+  };
+
+  checklists.push(record);
+  DB.set('checklists',checklists);
+
+  // Atualiza KM da viatura
+  viaturas=viaturas.map(v=>v.id===vId?{...v,quilometragem_atual:km,status:'Em uso'}:v);
+  DB.set('viaturas',viaturas);
+
+  // Cria passagem pendente
+  passagens.push({
+    id:DB.nextId(), created:new Date().toISOString(),
+    checklist_id:clId, viatura_id:vId,
+    motorista_id:currentUser.id, motorista_nome:currentUser.nome,
+    assinatura_motorista:assin,
+    proximo_motorista_id:proxId, proximo_motorista_nome:proxUser?proxUser.nome:'',
+    status:'pendente'
+  });
+  DB.set('passagens',passagens);
+
+  // Reset form
+  document.getElementById('clViatura').value='';
+  document.getElementById('clKm').value='';
+  document.getElementById('clDestino').value='';
+  document.getElementById('clAvarias').value='';
+  document.getElementById('clObs').value='';
+  document.getElementById('clAssinatura').value='';
+  document.getElementById('clProximoMotorista').value='';
+  ['pneus','lanternas','documentos','extintor','estepe','macaco','retrovisores','limpadores'].forEach(k=>{
+    document.getElementById('ck_'+k).checked=true; toggleRow(k);
+  });
+  setFuel('1/2');
+
+  showToast(`📢 Checklist registrado! ${proxUser?proxUser.nome:'Próximo motorista'} precisa confirmar o recebimento.`,'info',5000);
+  setTimeout(()=>showPage('pageDashboard'),1200);
+}
+
+// ===== ABASTECIMENTO =====
+function loadAbastecimentoSelects(){
+  loadData();
+  const sel=document.getElementById('abViatura');
+  sel.innerHTML='<option value="">Selecione...</option>';
+  viaturas.forEach(v=>sel.innerHTML+=`<option value="${v.id}">${v.placa} — ${v.marca} ${v.modelo}</option>`);
+}
+function calcTotal(){
+  const l=parseFloat(document.getElementById('abLitros').value)||0;
+  const vl=parseFloat(document.getElementById('abValorLitro').value)||0;
+  document.getElementById('abTotal').textContent='R$ '+(l*vl).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function salvarAbastecimento(){
+  const vId=document.getElementById('abViatura').value,km=parseFloat(document.getElementById('abKm').value),litros=parseFloat(document.getElementById('abLitros').value);
+  if(!vId||!km||!litros){showToast('Preencha os campos obrigatórios!','error');return;}
+  const vl=parseFloat(document.getElementById('abValorLitro').value)||0;
+  abastecimentos.push({id:DB.nextId(),created:new Date().toISOString(),viatura_id:vId,motorista_id:currentUser.id,motorista_nome:currentUser.nome,data_hora:new Date().toISOString(),quilometragem:km,litros,valor_litro:vl,valor_total:litros*vl,posto:document.getElementById('abPosto').value.trim(),tipo_combustivel:document.getElementById('abTipo').value,nota_fiscal:document.getElementById('abNota').value.trim(),observacoes:document.getElementById('abObs').value.trim()});
+  DB.set('abastecimentos',abastecimentos);
+  viaturas=viaturas.map(v=>v.id===vId?{...v,quilometragem_atual:km}:v);
+  DB.set('viaturas',viaturas);
+  ['abViatura','abKm','abLitros','abValorLitro','abPosto','abNota','abObs'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('abTotal').textContent='R$ 0,00';
+  showToast('⛽ Abastecimento registrado!','success');
+}
+
+// ===== MANUTENÇÃO =====
+function loadManutencao(){
+  loadData();
+  const fV=document.getElementById('filtroViaturaManut').value;
+  const fT=document.getElementById('filtroTipoManut').value;
+  const fS=document.getElementById('filtroStatusManut').value;
+  const selV=document.getElementById('filtroViaturaManut');
+  if(selV.options.length<=1) viaturas.forEach(v=>selV.innerHTML+=`<option value="${v.id}">${v.placa} — ${v.modelo}</option>`);
+  let items=manutencoes.filter(m=>(!fV||m.viatura_id===fV)&&(!fT||m.tipo===fT)&&(!fS||m.status===fS)).sort((a,b)=>new Date(b.created)-new Date(a.created));
+  const totalG=manutencoes.reduce((a,b)=>a+(b.valor_total||0),0);
+  document.getElementById('manutStats').innerHTML=`
+    <div class="card" style="padding:14px;"><div style="font-size:22px;font-weight:700;color:#f59e0b">${manutencoes.length}</div><div style="font-size:12px;color:#94a3b8;">Registros</div></div>
+    <div class="card" style="padding:14px;"><div style="font-size:22px;font-weight:700;color:#3b82f6">${manutencoes.filter(m=>m.status==='Agendada').length}</div><div style="font-size:12px;color:#94a3b8;">Agendadas</div></div>
+    <div class="card" style="padding:14px;"><div style="font-size:22px;font-weight:700;color:#f59e0b">${manutencoes.filter(m=>m.status==='Em andamento').length}</div><div style="font-size:12px;color:#94a3b8;">Em andamento</div></div>
+    <div class="card" style="padding:14px;"><div style="font-size:22px;font-weight:700;color:#10b981">${manutencoes.filter(m=>m.status==='Concluída').length}</div><div style="font-size:12px;color:#94a3b8;">Concluídas</div></div>
+    <div class="card" style="padding:14px;"><div style="font-size:22px;font-weight:700;color:#ef4444">R$${totalG.toLocaleString('pt-BR',{maximumFractionDigits:0})}</div><div style="font-size:12px;color:#94a3b8;">Gasto total</div></div>
+  `;
+  // Alertas preventivos
+  const hoje=new Date();
+  const alertas=[];
+  viaturas.forEach(v=>{
+    const ul=manutencoes.filter(m=>m.viatura_id===v.id&&m.proxima_manutencao_km).sort((a,b)=>new Date(b.created)-new Date(a.created))[0];
+    if(!ul) return;
+    const km=v.quilometragem_atual||0, kmP=ul.proxima_manutencao_km, faltam=kmP-km;
+    const dP=ul.proxima_manutencao_data?new Date(ul.proxima_manutencao_data):null;
+    const dias=dP?Math.ceil((dP-hoje)/(864e5)):null;
+    let urg=null;
+    if(faltam<=0||(dias!==null&&dias<=0)) urg='vencida';
+    else if(faltam<=500||(dias!==null&&dias<=7)) urg='critica';
+    else if(faltam<=1000||(dias!==null&&dias<=15)) urg='atencao';
+    if(urg) alertas.push({v,faltam,dias,kmP,dP,urg});
+  });
+  const alertDiv=document.getElementById('alertasPreventivos');
+  if(alertas.length){
+    const cfg={vencida:['#7f1d1d','#fca5a5','🚨'],critica:['#78350f','#fcd34d','⚠️'],atencao:['#1e3a5f','#93c5fd','🔔']};
+    alertDiv.innerHTML=alertas.map(a=>{
+      const [bg,tc,ic]=cfg[a.urg];
+      return `<div class="alerta-banner" style="background:${bg}22;border:1px solid ${tc}33;">
+        <span style="font-size:24px;">${ic}</span>
+        <div>
+          <div style="font-weight:700;color:${tc};font-size:14px;">${a.urg==='vencida'?'MANUTENÇÃO VENCIDA':a.urg==='critica'?'Manutenção urgente':'Manutenção próxima'} — ${a.v.placa} ${a.v.modelo}</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:3px;">KM: ${(a.v.quilometragem_atual||0).toLocaleString('pt-BR')} / Próxima: ${a.kmP.toLocaleString('pt-BR')} km ${a.faltam>0?`(faltam ${a.faltam.toLocaleString('pt-BR')} km)`:'(VENCIDA)'}${a.dP?' · '+a.dP.toLocaleDateString('pt-BR')+(a.dias!==null&&a.dias<=0?' (VENCIDA)':a.dias!==null?` (${a.dias}d)`:''):''}</div>
+        </div>
+      </div>`;
+    }).join('');
+  } else { alertDiv.innerHTML='<div style="padding:12px 16px;background:#064e3b22;border:1px solid #10b98133;border-radius:10px;font-size:13px;color:#6ee7b7;margin-bottom:8px;">✅ Nenhuma manutenção preventiva pendente.</div>'; }
+
+  const sc={'Agendada':'badge-blue','Em andamento':'badge-yellow','Concluída':'badge-green'};
+  const tc={'Corretiva':'badge-red','Preventiva':'badge-blue'};
+  const el=document.getElementById('listaManutencao');
+  if(!items.length){el.innerHTML='<div class="card" style="padding:24px;text-align:center;color:#475569;">Nenhum registro encontrado.</div>';return;}
+  el.innerHTML=items.map(m=>{
+    const v=viaturas.find(v=>v.id===m.viatura_id);
+    return `<div class="card" style="padding:18px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <div>
+          <span style="font-weight:700;font-size:15px;">🔧 ${m.descricao||'Manutenção'}</span>
+          <span class="badge ${tc[m.tipo]||'badge-gray'}" style="margin-left:6px;">${m.tipo}</span>
+          <span class="badge ${sc[m.status]||'badge-gray'}" style="margin-left:4px;">${m.status}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button onclick="abrirEditManut('${m.id}')" class="btn-secondary" style="padding:4px 10px;font-size:12px;">✏️</button>
+          <button onclick="deletarManut('${m.id}')" class="btn-danger" style="padding:4px 10px;font-size:12px;">🗑️</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;font-size:13px;color:#94a3b8;">
+        <span>🚗 ${v?v.placa+' '+v.modelo:'—'}</span>
+        ${m.data?`<span>📅 ${new Date(m.data+'T12:00').toLocaleDateString('pt-BR')}</span>`:''}
+        ${m.quilometragem?`<span>🔢 ${m.quilometragem.toLocaleString('pt-BR')} km</span>`:''}
+        ${m.oficina?`<span>🏭 ${m.oficina}</span>`:''}
+        ${m.responsavel?`<span>👤 ${m.responsavel}</span>`:''}
+        ${m.valor_total?`<span style="color:#10b981;font-weight:600;">💰 R$ ${m.valor_total.toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>`:''}
+      </div>
+      ${m.pecas?`<div style="margin-top:8px;font-size:12px;color:#64748b;">🔩 ${m.pecas}</div>`:''}
+      ${m.proxima_manutencao_km?`<div style="margin-top:8px;padding:8px;background:#78350f22;border-radius:6px;font-size:12px;color:#fcd34d;">⚙️ Próxima: ${m.proxima_manutencao_km.toLocaleString('pt-BR')} km${m.proxima_manutencao_data?' · '+new Date(m.proxima_manutencao_data+'T12:00').toLocaleDateString('pt-BR'):''}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function openModalManutencao(){
+  loadData();
+  const sel=document.getElementById('mmViatura');
+  sel.innerHTML='<option value="">Selecione...</option>';
+  viaturas.forEach(v=>sel.innerHTML+=`<option value="${v.id}">${v.placa} — ${v.marca} ${v.modelo}</option>`);
+  ['mmId','mmDescricao','mmKm','mmOficina','mmResponsavel','mmValor','mmNota','mmPecas','mmProxKm','mmProxData','mmObs'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('mmViatura').value='';
+  document.getElementById('mmTipo').value='Corretiva';
+  document.getElementById('mmStatus').value='Agendada';
+  document.getElementById('mmData').value=new Date().toISOString().split('T')[0];
+  document.getElementById('modalManutTitle').textContent='Registrar Manutenção';
+  openModal('modalManutencao');
+}
+
+function abrirEditManut(id){
+  loadData();
+  const m=manutencoes.find(m=>m.id===id);if(!m)return;
+  openModalManutencao();
+  setTimeout(()=>{
+    document.getElementById('mmId').value=m.id;
+    document.getElementById('mmViatura').value=m.viatura_id||'';
+    document.getElementById('mmTipo').value=m.tipo||'Corretiva';
+    document.getElementById('mmStatus').value=m.status||'Agendada';
+    document.getElementById('mmDescricao').value=m.descricao||'';
+    document.getElementById('mmData').value=m.data||'';
+    document.getElementById('mmKm').value=m.quilometragem||'';
+    document.getElementById('mmOficina').value=m.oficina||'';
+    document.getElementById('mmResponsavel').value=m.responsavel||'';
+    document.getElementById('mmValor').value=m.valor_total||'';
+    document.getElementById('mmNota').value=m.nota_fiscal||'';
+    document.getElementById('mmPecas').value=m.pecas||'';
+    document.getElementById('mmProxKm').value=m.proxima_manutencao_km||'';
+    document.getElementById('mmProxData').value=m.proxima_manutencao_data||'';
+    document.getElementById('mmObs').value=m.observacoes||'';
+    document.getElementById('modalManutTitle').textContent='Editar Manutenção';
+  },50);
+}
+
+function salvarManutencao(){
+  const vId=document.getElementById('mmViatura').value,desc=document.getElementById('mmDescricao').value.trim();
+  if(!vId||!desc){showToast('Selecione a viatura e preencha a descrição!','error');return;}
+  const id=document.getElementById('mmId').value;
+  const d={viatura_id:vId,tipo:document.getElementById('mmTipo').value,status:document.getElementById('mmStatus').value,descricao:desc,data:document.getElementById('mmData').value,quilometragem:parseFloat(document.getElementById('mmKm').value)||0,oficina:document.getElementById('mmOficina').value.trim(),responsavel:document.getElementById('mmResponsavel').value.trim(),valor_total:parseFloat(document.getElementById('mmValor').value)||0,nota_fiscal:document.getElementById('mmNota').value.trim(),pecas:document.getElementById('mmPecas').value.trim(),proxima_manutencao_km:parseFloat(document.getElementById('mmProxKm').value)||0,proxima_manutencao_data:document.getElementById('mmProxData').value,observacoes:document.getElementById('mmObs').value.trim()};
+  if(id)manutencoes=manutencoes.map(m=>m.id===id?{...m,...d}:m); else manutencoes.push({...d,id:DB.nextId(),created:new Date().toISOString()});
+  if(d.status==='Concluída'&&d.quilometragem){viaturas=viaturas.map(v=>v.id===vId?{...v,quilometragem_atual:d.quilometragem}:v);DB.set('viaturas',viaturas);}
+  DB.set('manutencoes',manutencoes);closeModal('modalManutencao');loadManutencao();showToast('🔧 Manutenção salva!','success');
+}
+
+function deletarManut(id){if(!confirm('Excluir?'))return;manutencoes=manutencoes.filter(m=>m.id!==id);DB.set('manutencoes',manutencoes);loadManutencao();showToast('Removido.','success');}
+
+// ===== HISTÓRICO =====
+function loadHistorico(){
+  loadData();
+  const fV=document.getElementById('filtroViaturaHist').value,fT=document.getElementById('filtroTipoHist').value;
+  const selV=document.getElementById('filtroViaturaHist');
+  if(selV.options.length<=1) viaturas.forEach(v=>selV.innerHTML+=`<option value="${v.id}">${v.placa}</option>`);
+  let items=[];
+  if(!fT||fT==='checklist') checklists.filter(c=>!fV||c.viatura_id===fV).forEach(c=>items.push({...c,_type:'checklist'}));
+  if(!fT||fT==='abastecimento') abastecimentos.filter(a=>!fV||a.viatura_id===fV).forEach(a=>items.push({...a,_type:'abastecimento'}));
+  items.sort((a,b)=>new Date(b.created)-new Date(a.created));
+  const el=document.getElementById('listaHistorico');
+  if(!items.length){el.innerHTML='<div class="card" style="padding:24px;text-align:center;color:#475569;">Nenhum registro encontrado.</div>';return;}
+  el.innerHTML=items.map(item=>{
+    const v=viaturas.find(v=>v.id===item.viatura_id);
+    const vn=v?`${v.placa} — ${v.marca} ${v.modelo}`:'—';
+    if(item._type==='checklist'){
+      const nok=[item.pneus_ok,item.lanternas_ok,item.documentos_ok,item.extintor_ok,item.estepe_ok,item.macaco_ok,item.retrovisores_ok,item.limpadores_ok].filter(Boolean).length;
+      const pass=passagens.find(p=>p.checklist_id===item.id);
+      return `<div class="card" style="padding:18px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <span style="font-weight:700;font-size:15px;">📋 Checklist de Passagem</span>
+            ${pass&&pass.status==='pendente'?'<span class="badge badge-orange" style="margin-left:6px;">⏳ Aguard. confirmação</span>':''}
+            ${pass&&pass.status==='confirmado'?'<span class="badge badge-green" style="margin-left:6px;">🤝 Confirmado</span>':''}
+          </div>
+          <span style="font-size:12px;color:#64748b;">${fmtDate(item.created)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:#94a3b8;margin-bottom:8px;">
+          <span>🚗 ${vn}</span><span>👤 ${item.motorista_nome}</span>
+          <span>🔢 ${(item.quilometragem||0).toLocaleString('pt-BR')} km</span><span>⛽ ${item.nivel_combustivel}</span>
+          <span>✔️ ${nok}/8 OK</span>${item.destino?`<span>📍 ${item.destino}</span>`:'<span></span>'}
+        </div>
+        ${item.avarias?`<div style="padding:8px;background:#7f1d1d22;border-radius:6px;font-size:12px;color:#fca5a5;margin-bottom:8px;">⚠️ ${item.avarias}</div>`:''}
+        ${pass?`<div style="padding:10px;background:#1a2744;border-radius:8px;font-size:12px;">
+          <div style="color:#93c5fd;font-weight:600;margin-bottom:4px;">🔄 Passagem → ${pass.proximo_motorista_nome}</div>
+          <div style="color:#94a3b8;">✍️ Entregador: <strong style="color:#e2e8f0;">${pass.assinatura_motorista}</strong></div>
+          ${pass.status==='confirmado'?`<div style="color:#6ee7b7;margin-top:4px;">✅ Recebedor: <strong>${pass.assinatura_recebedor}</strong>${pass.obs_recebedor?` · "${pass.obs_recebedor}"`:''}</div><div style="color:#475569;font-size:11px;">${fmtDate(pass.data_confirmacao)}</div>`:`<div style="color:#fcd34d;margin-top:4px;">⏳ Aguardando assinatura do recebedor...</div>`}
+        </div>`:''}
+        <div style="margin-top:8px;font-size:12px;color:#475569;">✍️ ${item.assinatura_nome}</div>
+      </div>`;
+    } else {
+      return `<div class="card" style="padding:18px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <span style="font-weight:700;font-size:15px;">⛽ Abastecimento</span>
+          <span style="font-size:12px;color:#64748b;">${fmtDate(item.created)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:#94a3b8;">
+          <span>🚗 ${vn}</span><span>👤 ${item.motorista_nome}</span>
+          <span>🔢 ${(item.quilometragem||0).toLocaleString('pt-BR')} km</span><span>🛢️ ${item.litros}L de ${item.tipo_combustivel}</span>
+          <span style="color:#10b981;font-weight:600;">💰 R$ ${(item.valor_total||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>${item.posto?`<span>📍 ${item.posto}</span>`:''}
+        </div>
+      </div>`;
+    }
+  }).join('');
+}
+
+// ===== USUÁRIOS =====
+function loadUsuarios(){
+  loadData();
+  document.getElementById('tabelaUsuarios').innerHTML=usuarios.map(u=>`
+    <tr style="border-bottom:1px solid #334155;">
+      <td style="padding:12px 16px;font-weight:600;">${u.nome}</td>
+      <td style="padding:12px 16px;color:#94a3b8;">${u.matricula}</td>
+      <td style="padding:12px 16px;"><span class="badge ${u.perfil==='admin'?'badge-blue':'badge-gray'}">${u.perfil==='admin'?'Admin':'Motorista'}</span></td>
+      <td style="padding:12px 16px;"><span class="badge ${u.status==='ativo'?'badge-green':'badge-red'}">${u.status}</span></td>
+      <td style="padding:12px 16px;text-align:center;">
+        <button onclick="editarUsuario('${u.id}')" class="btn-secondary" style="padding:5px 10px;font-size:12px;margin-right:6px;">✏️</button>
+        <button onclick="toggleUsuario('${u.id}')" class="btn-secondary" style="padding:5px 10px;font-size:12px;">${u.status==='ativo'?'🔒':'🔓'}</button>
+      </td>
+    </tr>`).join('');
+}
+function openModalUsuario(){
+  ['muId','muNome','muMatricula','muSenha'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('muPerfil').value='motorista';document.getElementById('muStatus').value='ativo';
+  document.getElementById('modalUsuarioTitle').textContent='Novo Usuário';
+  openModal('modalUsuario');
+}
+function editarUsuario(id){
+  const u=usuarios.find(u=>u.id===id);if(!u)return;
+  document.getElementById('muId').value=u.id;document.getElementById('muNome').value=u.nome;
+  document.getElementById('muMatricula').value=u.matricula;document.getElementById('muSenha').value='';
+  document.getElementById('muPerfil').value=u.perfil;document.getElementById('muStatus').value=u.status;
+  document.getElementById('modalUsuarioTitle').textContent='Editar Usuário';
+  openModal('modalUsuario');
+}
+function salvarUsuario(){
+  const nome=document.getElementById('muNome').value.trim(),mat=document.getElementById('muMatricula').value.trim(),senha=document.getElementById('muSenha').value.trim(),id=document.getElementById('muId').value;
+  if(!nome||!mat){showToast('Preencha nome e matrícula!','error');return;}
+  if(!id&&!senha){showToast('Informe a senha!','error');return;}
+  if(usuarios.find(u=>u.matricula===mat&&u.id!==id)){showToast('Matrícula já existe!','error');return;}
+  if(id)usuarios=usuarios.map(u=>u.id===id?{...u,nome,matricula:mat,perfil:document.getElementById('muPerfil').value,status:document.getElementById('muStatus').value,...(senha?{senha}:{})}:u);
+  else usuarios.push({id:DB.nextId(),nome,matricula:mat,senha,perfil:document.getElementById('muPerfil').value,status:document.getElementById('muStatus').value});
+  DB.set('usuarios',usuarios);closeModal('modalUsuario');loadUsuarios();showToast('Usuário salvo!','success');
+}
+function toggleUsuario(id){
+  usuarios=usuarios.map(u=>u.id===id?{...u,status:u.status==='ativo'?'inativo':'ativo'}:u);
+  DB.set('usuarios',usuarios);loadUsuarios();showToast('Status atualizado.','success');
+}
+
+// ===== RELATÓRIOS =====
+function loadRelatorios(){
+  loadData();
+  const totalKm=viaturas.reduce((a,b)=>a+(b.quilometragem_atual||0),0);
+  const totalAb=abastecimentos.reduce((a,b)=>a+(b.valor_total||0),0);
+  const totalLt=abastecimentos.reduce((a,b)=>a+(b.litros||0),0);
+  const totalManut=manutencoes.reduce((a,b)=>a+(b.valor_total||0),0);
+  const pConf=passagens.filter(p=>p.status==='confirmado').length;
+  const pPend=passagens.filter(p=>p.status==='pendente').length;
+  document.getElementById('relatoriosGrid').innerHTML=`
+    <div class="card" style="padding:20px;"><h3 style="font-size:14px;color:#94a3b8;margin-bottom:14px;">📊 Frota</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Viaturas</span><strong>${viaturas.length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">KM total</span><strong>${totalKm.toLocaleString('pt-BR')} km</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Checklists</span><strong>${checklists.length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Avarias registradas</span><strong style="color:#ef4444;">${checklists.filter(c=>c.avarias&&c.avarias.trim()).length}</strong></div>
+      </div>
+    </div>
+    <div class="card" style="padding:20px;"><h3 style="font-size:14px;color:#94a3b8;margin-bottom:14px;">🔄 Passagens (dupla assinatura)</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Total</span><strong>${passagens.length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Confirmadas</span><strong style="color:#10b981;">${pConf}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Pendentes</span><strong style="color:#f59e0b;">${pPend}</strong></div>
+      </div>
+    </div>
+    <div class="card" style="padding:20px;"><h3 style="font-size:14px;color:#94a3b8;margin-bottom:14px;">⛽ Abastecimentos</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Registros</span><strong>${abastecimentos.length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Litros</span><strong>${totalLt.toLocaleString('pt-BR',{maximumFractionDigits:1})} L</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Gasto total</span><strong style="color:#10b981;">R$ ${totalAb.toLocaleString('pt-BR',{minimumFractionDigits:2})}</strong></div>
+      </div>
+    </div>
+    <div class="card" style="padding:20px;"><h3 style="font-size:14px;color:#94a3b8;margin-bottom:14px;">🔧 Manutenções</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Registros</span><strong>${manutencoes.length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Corretivas</span><strong>${manutencoes.filter(m=>m.tipo==='Corretiva').length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Preventivas</span><strong>${manutencoes.filter(m=>m.tipo==='Preventiva').length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Gasto total</span><strong style="color:#ef4444;">R$ ${totalManut.toLocaleString('pt-BR',{minimumFractionDigits:2})}</strong></div>
+      </div>
+    </div>
+    <div class="card" style="padding:20px;"><h3 style="font-size:14px;color:#94a3b8;margin-bottom:14px;">🏆 Viaturas por KM</h3>
+      ${[...viaturas].sort((a,b)=>(b.quilometragem_atual||0)-(a.quilometragem_atual||0)).slice(0,5).map(v=>`
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #334155;font-size:13px;">
+          <span>${v.placa} ${v.modelo}</span><strong>${(v.quilometragem_atual||0).toLocaleString('pt-BR')} km</strong>
+        </div>`).join('')}
+    </div>`;
+}
+
+// ===== UTILS =====
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function showToast(msg,type='success',dur=3000){
+  const t=document.getElementById('toast');
+  const c={success:'#064e3b',error:'#7f1d1d',info:'#1e3a5f'};
+  const tc={success:'#6ee7b7',error:'#fca5a5',info:'#93c5fd'};
+  t.style.cssText=`position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:10px;font-weight:600;font-size:14px;z-index:9999;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,0.4);background:${c[type]||c.success};color:${tc[type]||tc.success};border:1px solid ${(tc[type]||tc.success)}44;display:block;`;
+  t.textContent=msg;
+  setTimeout(()=>t.style.display='none',dur);
+}
+function fmtDate(d){if(!d)return'—';try{return new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return d;}}
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id);}));
+
+// ===== BOOT =====
+initDB();
+</script>
+</body>
+</html>
